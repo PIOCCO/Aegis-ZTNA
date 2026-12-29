@@ -1,0 +1,6 @@
+certs/
+dist/
+*.exe
+.git/
+infrastructure/
+docs/

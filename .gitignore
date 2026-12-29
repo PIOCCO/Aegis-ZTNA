@@ -1,0 +1,62 @@
+# Go binaries, build outputs, and test artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.*
+dist/
+stage/
+bin/
+
+# Certificates, private keys, and environment secrets
+certs/
+*.key
+*.pem
+*.crt
+*.csr
+*.srl
+*.p12
+*.pfx
+.env
+.env.*
+*.env
+!*.env.example
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfvars
+!*.tfvars.example
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# LaTeX build artifacts (docs/presentation)
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.nav
+*.snm
+*.synctex.gz
+*.toc
+*.vrb
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

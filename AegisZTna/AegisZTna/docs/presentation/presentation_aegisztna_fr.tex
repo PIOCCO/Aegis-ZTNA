@@ -1,0 +1,744 @@
+\documentclass[aspectratio=169, 10pt]{beamer}
+
+% --- Packages fondamentaux ---
+\usepackage[french]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, shapes.misc, backgrounds, fit, calc, shadows, matrix, patterns}
+
+% --- Thème & Palette Couleurs Zero Trust Modernes ---
+\usetheme{Madrid}
+\useinnertheme{rectangles}
+
+\definecolor{ztNavy}{HTML}{0F172A}      % Bleu Nuit Fond
+\definecolor{ztBlue}{HTML}{1E3A8A}      % Bleu Primaire
+\definecolor{ztTeal}{HTML}{0D9488}      % Sceau de confiance / Cryptographie
+\definecolor{ztCyan}{HTML}{0284C7}      % Liens et flux réseau
+\definecolor{ztGreen}{HTML}{16A34A}     % Allow / Succès
+\definecolor{ztRed}{HTML}{DC2626}       % Deny / Révocation
+\definecolor{ztSlate}{HTML}{475569}     % Texte secondaire
+\definecolor{ztLightBg}{HTML}{F8FAFC}   % Fond des cartes
+\definecolor{ztBorder}{HTML}{CBD5E1}    % Bordures
+
+\setbeamercolor{palette primary}{bg=ztNavy, fg=white}
+\setbeamercolor{palette secondary}{bg=ztBlue, fg=white}
+\setbeamercolor{palette tertiary}{bg=ztTeal, fg=white}
+\setbeamercolor{title}{bg=ztNavy, fg=white}
+\setbeamercolor{frametitle}{bg=ztNavy, fg=white}
+\setbeamercolor{structure}{fg=ztBlue}
+\setbeamercolor{block title}{bg=ztBlue, fg=white}
+\setbeamercolor{block body}{bg=ztLightBg, fg=ztNavy}
+\setbeamercolor{block title example}{bg=ztTeal, fg=white}
+\setbeamercolor{block body example}{bg=ztLightBg, fg=ztNavy}
+\setbeamercolor{block title alerted}{bg=ztRed, fg=white}
+\setbeamercolor{block body alerted}{bg=ztLightBg, fg=ztNavy}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{}
+
+% Style personnalisé pour le pied de page
+\setbeamertemplate{footline}{
+  \leavevmode%
+  \hbox{%
+  \begin{beamercolorbox}[wd=.333333\paperwidth,ht=2.25ex,dp=1ex,left,leftskip=2ex]{palette primary}%
+    \textbf{AegisZTNA} | Plateforme ZTNA Distribuée
+  \end{beamercolorbox}%
+  \begin{beamercolorbox}[wd=.333333\paperwidth,ht=2.25ex,dp=1ex,center]{palette primary}%
+    Architecture \& Évolution Technique
+  \end{beamercolorbox}%
+  \begin{beamercolorbox}[wd=.333333\paperwidth,ht=2.25ex,dp=1ex,right,rightskip=2ex]{palette primary}%
+    \insertframenumber{} / \inserttotalframenumber
+  \end{beamercolorbox}}%
+  \vskip0pt%
+}
+
+% Styles TikZ réutilisables
+\tikzset{
+    boxBase/.style={rectangle, rounded corners=4pt, draw=ztBorder, line width=0.8pt, fill=white, align=center, font=\scriptsize},
+    boxPrimary/.style={boxBase, draw=ztBlue, fill=ztBlue!8, font=\scriptsize\bfseries, text=ztNavy},
+    boxTeal/.style={boxBase, draw=ztTeal, fill=ztTeal!10, font=\scriptsize\bfseries, text=ztTeal!80!black},
+    boxRed/.style={boxBase, draw=ztRed, fill=ztRed!10, font=\scriptsize\bfseries, text=ztRed!80!black},
+    boxGreen/.style={boxBase, draw=ztGreen, fill=ztGreen!10, font=\scriptsize\bfseries, text=ztGreen!80!black},
+    boxSlate/.style={boxBase, draw=ztSlate, fill=ztSlate!10, font=\scriptsize, text=ztNavy},
+    dataArrow/.style={-{Latex[length=2.5mm]}, line width=1.2pt, draw=ztCyan},
+    secArrow/.style={-{Latex[length=2.5mm]}, line width=1.2pt, draw=ztTeal, dashed},
+    denyArrow/.style={-{Latex[length=2.5mm]}, line width=1.2pt, draw=ztRed}
+}
+
+% --- Informations du document ---
+\title[AegisZTNA]{\textbf{AegisZTNA : Évolution vers une Plateforme ZTNA Distribuée}}
+\subtitle{Architecture Zero Trust Modulaire, Décisions PDP/PEP Découplées \& Tunnel Haute Performance}
+\author{\textbf{Architecture \& Ingénierie des Systèmes Distribués}}
+\institute{Revue de Conception \& Implémentation Go}
+\date{Novembre 2026}
+
+\begin{document}
+
+% -------------------------------------------------------------
+% SLIDE DE TITRE
+% -------------------------------------------------------------
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    % Fond dégradé subtil
+    \fill[ztNavy] (current page.south west) rectangle (current page.north east);
+    \fill[ztBlue!30, opacity=0.15] ($(current page.north west)+(2,0)$) circle (6cm);
+    \fill[ztTeal!30, opacity=0.15] ($(current page.south east)+(-3,1)$) circle (7cm);
+    
+    % Contenu textuel
+    \node[anchor=center, text=white, align=center] at ($(current page.center)+(0,0.8)$) {
+        {\LARGE \textbf{AEGIS ZTNA}}\\[0.3cm]
+        {\large \textcolor{ztTeal}{\textbf{Plateforme Distribuée Zero Trust Network Access}}}\\[0.2cm]
+        {\footnotesize Évolution Architecturale en Go : Contrôle d'Accès Cryptographique \& Tunnel Sécurisé}
+    };
+    
+    % Badges visuels technologiques
+    \node[anchor=south, align=center] at ($(current page.south)+(0,1.2)$) {
+        \begin{tikzpicture}
+            \node[boxTeal, text=white, fill=ztTeal] at (-4.2,0) {mTLS 1.3 + SPIFFE};
+            \node[boxPrimary, text=white, fill=ztBlue] at (-1.4,0) {Baux Signés Ed25519};
+            \node[boxGreen, text=white, fill=ztGreen] at (1.4,0) {Tunnel UDP Anti-Replay};
+            \node[boxSlate, text=white, fill=ztSlate] at (4.2,0) {Orchestration Multi-Noeuds};
+        \end{tikzpicture}
+    };
+  \end{tikzpicture}
+\end{frame}
+
+% -------------------------------------------------------------
+% SLIDE 1 : LES 3 DÉCISIONS ARCHITECTURALES FONDATRICES
+% -------------------------------------------------------------
+\begin{frame}{Les 3 Piliers Directeurs Pré-Implémentation}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{alertblock}{Règles Impératives Enforcées}
+        \small
+        \begin{enumerate}
+            \item \textbf{Modularité avant Microservices} : Séparation par paquetages et interfaces Go internes pour préserver la testabilité sans complexité réseau inutile.
+            \item \textbf{Découplage PDP / PEP} : Aucune requête synchrone vers le PDP pour chaque paquet. Baux cryptographiques locaux signés avec latence de révocation bornée ($\le 30$s).
+            \item \textbf{Priorité à l'Identité \& au Tunnel} : Pas d'IA médico-légale ni d'etcd prématurés. Base relationnelle PostgreSQL stricte.
+        \end{enumerate}
+      \end{alertblock}
+    \end{column}
+    
+    \begin{column}{0.50\textwidth}
+      \begin{tikzpicture}[scale=0.88, every node/.style={transform shape}]
+        % Piliers visuels
+        \node[boxPrimary, minimum width=4.8cm, minimum height=1.3cm] (P1) at (0, 3.8) {
+            \begin{tabular}{c}
+                \textbf{1. Monolithe Modulaire}\\
+                \scriptsize Limites de paquetages claires $\cdot$ Zéro latence IPC
+            \end{tabular}
+        };
+        \node[boxTeal, minimum width=4.8cm, minimum height=1.3cm] (P2) at (0, 2.1) {
+            \begin{tabular}{c}
+                \textbf{2. Décisions Locales Découplées}\\
+                \scriptsize Baux Ed25519 $\cdot$ Révocation explicite ($30$s)
+            \end{tabular}
+        };
+        \node[boxSlate, minimum width=4.8cm, minimum height=1.3cm] (P3) at (0, 0.4) {
+            \begin{tabular}{c}
+                \textbf{3. Fondations Robustes ZTNA}\\
+                \scriptsize Identité SPIFFE $\cdot$ Isolation PostgreSQL $\cdot$ TUN L3
+            \end{tabular}
+        };
+        
+        \draw[secArrow] (P1) -- (P2);
+        \draw[secArrow] (P2) -- (P3);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -------------------------------------------------------------
+% SLIDE 2 : BILAN DE L'AUDIT INITIAL (PHASE 0)
+% -------------------------------------------------------------
+\begin{frame}{Phase 0 : Audit Initial \& Analyse des Vulnérabilités}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \small
+      L'inspection rigoureuse du code initial a révélé des composants opérationnels de haute qualité, mais aussi des \textbf{failles de sécurité et des limites d'échelle} bloquantes :
+      \vspace{0.2cm}
+      
+      \begin{itemize}
+        \item \textcolor{ztGreen}{\textbf{Forces conservées}} : mTLS 1.3 strict, extraction d'identités SPIFFE SAN URIs, machine d'état de cycle de vie (`DRAINING`, `RUNNING`), anti-spoofing IP source.
+        \item \textcolor{ztRed}{\textbf{Vulnérabilité Rejeu UDP}} : Chiffrement AES-GCM avec nonce aléatoire sans compteur ni fenêtre de réception $\rightarrow$ \textit{vulnérable aux rejeux de paquets}.
+        \item \textcolor{ztRed}{\textbf{Couplage Monolithique}} : Négociation de session et tunnel de paquets dans le même exécutable.
+        \item \textcolor{ztRed}{\textbf{Absence de baux signés}} : Transmission d'identifiants bruts non attestables hors du processus.
+      \end{itemize}
+    \end{column}
+
+    \begin{column}{0.46\textwidth}
+      \begin{tikzpicture}[scale=0.82, every node/.style={transform shape}]
+        \node[boxRed, minimum width=4.6cm] (Vuln) at (0, 4.2) {
+            \textbf{Vulnérabilités Initiales Détectées}\\
+            \scriptsize $\times$ Attaque par rejeu sur tunnel UDP\\
+            \scriptsize $\times$ Persistance purement en mémoire\\
+            \scriptsize $\times$ Règle codée en dur ("vpn-*")
+        };
+        
+        \node[boxGreen, minimum width=4.6cm] (Sol) at (0, 1.2) {
+            \textbf{Mesures Correctives Conçues}\\
+            \scriptsize $\checkmark$ Fenêtre glissante 64 paquets (RFC 4303)\\
+            \scriptsize $\checkmark$ Pilote SQL PostgreSQL multi-tenant\\
+            \scriptsize $\checkmark$ Baux signés Ed25519 vérifiables localement
+        };
+        
+        \draw[dataArrow, draw=ztTeal] (Vuln) -- node[right, font=\tiny\bfseries, text=ztTeal] {Refactorisation} (Sol);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -------------------------------------------------------------
+% SLIDE 3 : ARCHITECTURE CIBLE DISTRIBUÉE
+% -------------------------------------------------------------
+\begin{frame}{Architecture Globale Cible du Système AegisZTNA}
+  \begin{center}
+    \begin{tikzpicture}[scale=0.75, every node/.style={transform shape}]
+      % Client
+      \node[boxSlate, minimum width=3cm, minimum height=2.2cm] (Client) at (-5.8, 1.5) {
+          \textbf{Client AegisZTNA}\\
+          \scriptsize Certificat mTLS Leaf\\
+          \scriptsize Interface TUN (`aegis-tun`)\\
+          \scriptsize Gestionnaire de Baux
+      };
+
+      % Plan de Contrôle
+      \node[boxPrimary, minimum width=5.2cm, minimum height=4.2cm, align=center] (CP) at (0, 2) {
+          \textbf{Plan de Contrôle Modulaire (TCP :8443)}\\[0.2cm]
+          \begin{tikzpicture}
+              \node[boxBase, fill=white, minimum width=4.6cm] at (0, 1.4) {\textbf{API Gateway} : Authentification \& Rate Limiting};
+              \node[boxTeal, fill=white, minimum width=4.6cm] at (0, 0.7) {\textbf{PAP / PIP / PDP} : Décision ABAC Multi-Tenant};
+              \node[boxBase, fill=white, minimum width=4.6cm] at (0, 0.0) {\textbf{Lease Manager} : Signature Baux Ed25519};
+              \node[boxBase, fill=white, minimum width=4.6cm] at (0, -0.7) {\textbf{Registry \& Scheduler} : Gestion Noeuds};
+          \end{tikzpicture}
+      };
+
+      % Base de données
+      \node[boxSlate, cylinder, shape border rotate=90, aspect=0.25, minimum width=2cm, minimum height=1.6cm] (DB) at (0, -1.8) {
+          \textbf{PostgreSQL}\\
+          \scriptsize `schema.sql`
+      };
+      \draw[<->, line width=1pt, draw=ztSlate] (CP) -- (DB);
+
+      % Passerelle
+      \node[boxTeal, minimum width=4.8cm, minimum height=4.2cm, align=center] (GW) at (6.2, 2) {
+          \textbf{Passerelle Noeuds (UDP :8444)}\\[0.2cm]
+          \begin{tikzpicture}
+              \node[boxBase, fill=white, minimum width=4.2cm] at (0, 1.4) {\textbf{Node Agent} : Sync Révocations ($10$s)};
+              \node[boxGreen, fill=white, minimum width=4.2cm] at (0, 0.7) {\textbf{Local Lease Cache} : Validation Locale};
+              \node[boxBase, fill=white, minimum width=4.2cm] at (0, 0.0) {\textbf{Tunnel Server} : Anti-Replay (RFC 4303)};
+              \node[boxBase, fill=white, minimum width=4.2cm] at (0, -0.7) {\textbf{Kernel TUN} : Anti-Spoofing VIP};
+          \end{tikzpicture}
+      };
+
+      % Flux réseau
+      \draw[secArrow] (Client.north) to[out=40, in=140] node[above, font=\tiny\bfseries, text=ztTeal] {1. Session mTLS \& Émission Bail} (CP.north west);
+      \draw[dataArrow] (Client.south) to[out=-30, in=210] node[below, font=\tiny\bfseries, text=ztCyan] {2. Datagrammes UDP Chiffrés + Numéro de Séquence} (GW.south west);
+    \end{tikzpicture}
+  \end{center}
+\end{frame}
+
+% -------------------------------------------------------------
+% SLIDE 4 : PHASE 1 — DÉCOUPLAGE PAP / PIP / PDP / PEP
+% -------------------------------------------------------------
+\begin{frame}{Phase 1 : Découplage PAP / PIP / PDP / PEP}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \small
+      Le moteur de règles a été entièrement restructuré pour respecter les standards d'architecture Zero Trust :
+      \vspace{0.2cm}
+      
+      \begin{itemize}
+        \item \textbf{PAP (Policy Admin)} : Versionnage immuable ($v1 \rightarrow v2$), audit automatique, CRUD locataire étanche.
+        \item \textbf{PIP (Policy Information)} : Collecte le contexte du sujet (rôles, groupes, statut compte) et de l'appareil (EDR, BitLocker, Firewall, score de confiance).
+        \item \textbf{PDP (Policy Decision)} : Évaluation pure par priorité et conditions, déni par défaut strict, précédence au déni explicite.
+        \item \textbf{PEP (Enforcement)} : Vérification locale immédiate via les baux signés.
+      \end{itemize}
+    \end{column}
+
+    \begin{column}{0.50\textwidth}
+      \begin{tikzpicture}[scale=0.82, every node/.style={transform shape}]
+        \node[boxSlate, minimum width=4.2cm] (ID) at (0, 4.4) {
+            \textbf{Identité mTLS 1.3 Extraite}\\
+            \scriptsize `spiffe://aegisztna/tenants/T1/users/U1`
+        };
+        
+        \node[boxTeal, minimum width=4.2cm] (PIP) at (0, 3.0) {
+            \textbf{PIP (Policy Info Point)}\\
+            \scriptsize Enrichit: Rôles, Département, Posture Device
+        };
+
+        \node[boxPrimary, minimum width=4.2cm] (PDP) at (0, 1.6) {
+            \textbf{PDP (Policy Decision Point)}\\
+            \scriptsize Évaluation Règles: Deny-Default, Priorité
+        };
+
+        \node[boxGreen, minimum width=4.2cm] (Lease) at (0, 0.2) {
+            \textbf{Lease Manager (Émetteur)}\\
+            \scriptsize Émet le Bail Signé Ed25519 (TTL: 15 min)
+        };
+
+        \draw[secArrow] (ID) -- (PIP);
+        \draw[secArrow] (PIP) -- node[right, font=\tiny] {Contexte Fiable} (PDP);
+        \draw[dataArrow] (PDP) -- node[right, font=\tiny] {Décision ALLOW} (Lease);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -------------------------------------------------------------
+% SLIDE 5 : BAUX D'AUTORISATION CRYPTOGRAPHIQUES (pkg/leasetoken)
+% -------------------------------------------------------------
+\begin{frame}{Les Baux d'Autorisation Cryptographiques (`pkg/leasetoken`)}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \begin{block}{Garanties Cryptographiques du Bail}
+        \small
+        \begin{itemize}
+            \item \textbf{Signature Ed25519} : Calculée sur le digest SHA-256 canonique du payload. Inviolable en transit.
+            \item \textbf{Liaison à l'Empreinte Certificat (SHA-256)} : Empêche l'utilisation du bail par un tiers même en cas d'interception.
+            \item \textbf{Latence de Révocation Bornée} : Définie explicitement (`MaxRevocationLatency = 30s`).
+            \item \textbf{Sérialisation Base64URL} : Transport sans friction HTTP JSON.
+        \end{itemize}
+      \end{block}
+    \end{column}
+
+    \begin{column}{0.48\textwidth}
+      \begin{tikzpicture}[scale=0.8, every node/.style={transform shape}]
+        \node[boxTeal, minimum width=5.2cm, fill=ztLightBg, draw=ztTeal, line width=1pt] at (0, 2) {
+            \begin{tabular}{ll}
+                \multicolumn{2}{c}{\textbf{\textcolor{ztTeal}{Format du Bail d'Autorisation Signé}}}\\[0.2cm]
+                \scriptsize \textbf{LeaseID}: & \scriptsize `lease-9b84c718...`\\
+                \scriptsize \textbf{TenantID}: & \scriptsize `tenant-cloud-ops`\\
+                \scriptsize \textbf{UserID}: & \scriptsize `user-alice`\\
+                \scriptsize \textbf{VirtualIP}: & \scriptsize `10.8.0.5`\\
+                \scriptsize \textbf{Resources}: & \scriptsize `vpn-control:connect`, `api/*:read`\\
+                \scriptsize \textbf{ExpiresAt}: & \scriptsize `2026-11-14T20:15:00Z`\\
+                \scriptsize \textbf{MaxRevoc}: & \scriptsize `30 secondes`\\
+                \scriptsize \textbf{CertFP}: & \scriptsize `e3b0c44298fc1c149afbf4...`\\
+                \midrule
+                \multicolumn{2}{c}{\scriptsize \textbf{\textcolor{ztBlue}{Signature Numérique Ed25519 (64 Octets)}}}\\
+            \end{tabular}
+        };
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -------------------------------------------------------------
+% SLIDE 6 : PERSISTANCE POSTGRESQL & ISOLATION MULTI-LOCATAIRE
+% -------------------------------------------------------------
+\begin{frame}{Phase 1 : Persistance PostgreSQL Multi-Locataire (`SQLStore`)}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \small
+      Implémentation du pilote relationnel complet (`internal/database/postgres.go`) respectant l'interface `Store` :
+      \vspace{0.2cm}
+      
+      \begin{itemize}
+        \item \textbf{Isolation Stricte} : Invariant absolu `WHERE tenant_id = $1` sur 100\% des requêtes SQL pour bannir les fuites inter-locataires.
+        \item \textbf{Gestion des Transactions} : Transactions atomiques (`BeginTx`, `Commit`, `Rollback`) sur les assignations de rôles et droits.
+        \item \textbf{Piste d'Audit Complète} : Enregistrement de tous les événements d'administration, d'évaluation et de cycle de vie de session.
+      \end{itemize}
+    \end{column}
+
+    \begin{column}{0.48\textwidth}
+      \begin{tikzpicture}[scale=0.76, every node/.style={transform shape}]
+        \node[boxPrimary, minimum width=4.5cm] (T) at (0, 4.0) {\textbf{tenants} (`id`, `name`, `status`)};
+        \node[boxSlate, minimum width=4.5cm] (U) at (0, 2.7) {\textbf{users} (`tenant_id`, `id`, `email`, `status`)};
+        \node[boxSlate, minimum width=4.5cm] (D) at (0, 1.4) {\textbf{devices} (`tenant_id`, `id`, `trust_score`)};
+        \node[boxTeal, minimum width=4.5cm] (P) at (0, 0.1) {\textbf{policies} (`tenant_id`, `id`, `version`)};
+        \node[boxBase, minimum width=4.5cm] (A) at (0, -1.2) {\textbf{audit\_events} (`tenant_id`, `id`, `action`)};
+
+        \draw[secArrow] (T) -- (U);
+        \draw[secArrow] (T.west) to[out=200, in=160] (D.west);
+        \draw[secArrow] (T.east) to[out=-20, in=20] (P.east);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -------------------------------------------------------------
+% SLIDE 7 : PHASE 2 — TUNNEL UDP & PROTECTION ANTI-REJEU
+% -------------------------------------------------------------
+\begin{frame}{Phase 2 : Tunnel UDP \& Fenêtre Anti-Rejeu (RFC 4303)}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \small
+      Le protocole de données UDP a été renforcé contre les attaques par réinjection :
+      \vspace{0.2cm}
+      
+      \begin{itemize}
+        \item \textbf{Numéro de Séquence 64-bit} : Monotone croissant, encapsulé dans l'en-tête et authentifié dans les AAD de l'AES-256-GCM.
+        \item \textbf{Fenêtre Glissante 64 Paquets} : Implémentation conforme RFC 4303 via masque binaire (`uint64`).
+        \item \textbf{Détection Immédiate} : Rejet des paquets dupliqués ou antérieurs à la fenêtre glissante.
+      \end{itemize}
+    \end{column}
+
+    \begin{column}{0.50\textwidth}
+      \begin{tikzpicture}[scale=0.82, every node/.style={transform shape}]
+        % Cadrage trame réseau
+        \node[boxPrimary, minimum width=5.6cm, fill=ztLightBg] (Frame) at (0, 3.6) {
+            \begin{tabular}{|c|c|c|c|c|}
+                \hline
+                \tiny \textbf{Magic} & \tiny \textbf{SessID} & \tiny \textbf{Seq (8B)} & \tiny \textbf{Nonce (12B)} & \tiny \textbf{Payload + Tag}\\
+                \tiny 0xA2 & \tiny 32B & \tiny Monotone & \tiny GCM & \tiny AES-256-GCM\\
+                \hline
+            \end{tabular}
+        };
+
+        % Fenêtre glissante
+        \node[boxTeal, minimum width=5.6cm, fill=white] (Window) at (0, 1.4) {
+            \textbf{Fenêtre Glissante (`ReplayWindow`)}\\[0.15cm]
+            \begin{tikzpicture}
+                \draw[fill=ztGreen!20, draw=ztGreen] (0,0) rectangle (3.5, 0.4);
+                \node[font=\tiny] at (1.75, 0.2) {Zone Acceptée (64 paquets)};
+                \draw[fill=ztRed!20, draw=ztRed] (-1.8,0) rectangle (0, 0.4);
+                \node[font=\tiny] at (-0.9, 0.2) {Trop ancien};
+                \draw[Latex-, line width=1.2pt] (3.5, 0.5) -- (3.5, 0.8) node[above, font=\tiny\bfseries] {MaxSeq};
+            \end{tikzpicture}
+        };
+
+        \draw[dataArrow] (Frame) -- node[right, font=\tiny] {Vérification Séquence} (Window);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -------------------------------------------------------------
+% SLIDE 8 : CACHE LOCAL DE BAUX & SEMANTIQUE FAIL-CLOSED
+% -------------------------------------------------------------
+\begin{frame}{Phase 2 : Cache Local de Baux \& Sémantique Fail-Closed}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \begin{block}{Validation Locale Haute Vitesse (0 ms)}
+        \small
+        \begin{itemize}
+            \item \textbf{Zéro appel réseau au PDP central} lors du routage des paquets sur le plan de données.
+            \item \textbf{Contrôle instantané} de la validité temporelle (`now < ExpiresAt`) et des droits de ressource.
+            \item \textbf{Sémantique Fail-Closed} : Tout bail expiré ou révoqué entraîne l'abandon immédiat du paquet.
+            \item \textbf{Synchronisation de Révocation (`NodeAgent`)} : Scrutation périodique ($10$s) pour purger instantanément les sessions des utilisateurs révoqués.
+        \end{itemize}
+      \end{block}
+    \end{column}
+
+    \begin{column}{0.48\textwidth}
+      \begin{tikzpicture}[scale=0.8, every node/.style={transform shape}]
+        \node[boxSlate] (Pkt) at (0, 4.2) {Arrivée Paquet UDP (:8444)};
+        \node[boxTeal] (Cache) at (0, 2.8) {Recherche VIP dans `LeaseCache`};
+        \node[boxGreen] (Valid) at (-1.5, 1.2) {Bail Actif $\rightarrow$ TUN};
+        \node[boxRed] (Drop) at (1.8, 1.2) {Expiré / Révoqué $\rightarrow$ Drop};
+
+        \draw[dataArrow] (Pkt) -- (Cache);
+        \draw[dataArrow, draw=ztGreen] (Cache) -| (Valid);
+        \draw[denyArrow] (Cache) -| (Drop);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -------------------------------------------------------------
+% SLIDE 9 : PHASE 3 — REGISTRE & ORCHESTRATION DISTRIBUÉE
+% -------------------------------------------------------------
+\begin{frame}{Phase 3 : Registre des Passerelles \& Cycle de Vie}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \small
+      Le sous-système `internal/orchestration` permet d'exploiter un parc de passerelles hétérogène et distribué géographiquement :
+      \vspace{0.2cm}
+      
+      \begin{itemize}
+        \item \textbf{Enrôlement Authentifié par mTLS} : L'empreinte de certificat de la passerelle est liée à son identifiant; rejet des passerelles usurpatrices.
+        \item \textbf{Détection de Pannes (`HealthMonitor`)} : Transition automatique `ONLINE` $\rightarrow$ `UNHEALTHY` ($30$s) $\rightarrow$ `OFFLINE` ($90$s).
+        \item \textbf{Principe Zero Trust} : Le heartbeat prouve la vivacité du nœud, \textbf{jamais sa sécurité}.
+      \end{itemize}
+    \end{column}
+
+    \begin{column}{0.48\textwidth}
+      \begin{tikzpicture}[scale=0.76, every node/.style={transform shape}]
+        \node[boxGreen] (On) at (0, 3.6) {\textbf{ONLINE} (Accepte le trafic)};
+        \node[boxSlate] (Drain) at (3.5, 3.6) {\textbf{DRAINING} (Maintenance)};
+        \node[boxSlate, draw=orange, fill=orange!10] (Unh) at (0, 1.5) {\textbf{UNHEALTHY} (Timeout $30$s)};
+        \node[boxRed] (Off) at (0, -0.6) {\textbf{OFFLINE} (Timeout $90$s)};
+
+        \draw[secArrow] (On) -- node[above, font=\tiny] {Vidange} (Drain);
+        \draw[denyArrow] (On) -- node[left, font=\tiny] {Pas de HB} (Unh);
+        \draw[denyArrow] (Unh) -- node[left, font=\tiny] {Perte définitive} (Off);
+        \draw[secArrow, draw=ztGreen] (Unh.east) to[out=40, in=-40] node[right, font=\tiny] {HB valide} (On.east);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -------------------------------------------------------------
+% SLIDE 10 : PLANIFICATEUR DE CHARGE & DISTRIBUTION DES RÈGLES
+% -------------------------------------------------------------
+\begin{frame}{Phase 3 : Planificateur (Scheduler) \& Distribution Signée}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \begin{block}{Planification à Moindre Charge (`Least-Loaded`)}
+        \small
+        \begin{itemize}
+            \item Sélectionne le nœud le plus proche géographiquement assigné au locataire.
+            \item Classement par ratio d'utilisation :
+                  $$\text{Ratio} = \frac{\text{Sessions Actives}}{\text{Capacité}}$$
+            \item Rejet sécurisé (`503 Service Unavailable`) en cas de saturation totale.
+        \end{itemize}
+      \end{block}
+      \vspace{0.1cm}
+      \begin{exampleblock}{Distribution des Règles (`PolicyBundle`)}
+        \small Paquets de politiques versionnés et signés avec SHA-256. Détection immédiate des nœuds en retard via `RequiresSync = true`.
+      \end{exampleblock}
+    \end{column}
+
+    \begin{column}{0.48\textwidth}
+      \begin{tikzpicture}[scale=0.78, every node/.style={transform shape}]
+        \node[boxPrimary, minimum width=4.8cm] (Sched) at (0, 3.8) {
+            \textbf{Aegis Scheduler}\\
+            \scriptsize Filtrage Locataire + Région + Santé
+        };
+        
+        \node[boxSlate, minimum width=4.8cm] (GW1) at (0, 2.2) {
+            Passerelle A (`us-east`) : 80\% charge
+        };
+        
+        \node[boxGreen, minimum width=4.8cm] (GW2) at (0, 0.8) {
+            \textbf{Passerelle B (`us-east`) : 20\% charge} $\leftarrow$ \textbf{Sélectionné}
+        };
+
+        \node[boxRed, minimum width=4.8cm] (GW3) at (0, -0.6) {
+            Passerelle C (`us-east`) : `DRAINING` (Exclue)
+        };
+
+        \draw[secArrow] (Sched) -- (GW1);
+        \draw[dataArrow, draw=ztGreen] (Sched) -- (GW2);
+        \draw[denyArrow] (Sched) -- (GW3);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -------------------------------------------------------------
+% SLIDE 11 : MATRICE DE COMPARAISON AVANT / APRÈS
+% -------------------------------------------------------------
+\begin{frame}{Bilan Technique : Matrice d'Évolution de la Plateforme}
+  \small
+  \begin{table}[h]
+    \centering
+    \begin{tabular}{p{3.2cm} p{4.6cm} p{5.6cm}}
+      \toprule
+      \textbf{Dimension} & \textbf{État Initial (Prototype)} & \textbf{Plateforme Actuelle (Phases 1--6)} \\
+      \midrule
+      \textbf{Architecture} & Monolithe couplé (Gateway + VPN) & Monolithe modulaire Go étanche (Contrôle, Données, Forensics) \\
+      \textbf{Contrôle d'Accès} & Règles in-memory codées en dur & Découplage PAP / PIP / PDP avec baux Ed25519 décentralisés \\
+      \textbf{Sécurité Réseau} & Chiffrement UDP sans numéros de séquence & Anti-rejeu RFC 4303 (fenêtre glissante 64 paquets) \\
+      \textbf{Orchestration} & Mono-nœud statique & Multi-nœuds, enrôlement mTLS, Least-Loaded \& Bundles signés \\
+      \textbf{Preuve Légale} & Aucun chaînage d'événements & Registre inviolable chaîné SHA-256, ancrage Ed25519 \& Vérificateur \\
+      \textbf{Intelligence} & Aucune analyse comportementale & Détection d'anomalies (Rejeu, Déplacements, Rejets) + Approbation humaine \\
+      \bottomrule
+    \end{tabular}
+  \end{table}
+\end{frame}
+
+% -------------------------------------------------------------
+% SLIDE 12 : PHASE 4 — SYSTÈME DE PREUVE MÉDICO-LÉGALE
+% -------------------------------------------------------------
+\begin{frame}{Phase 4 : Système de Preuve Médico-Légale Inviolable}
+  \begin{columns}[c]
+    \begin{column}{0.50\textwidth}
+      \textbf{Chaînage Cryptographique SHA-256}
+      \begin{itemize}
+        \item \textbf{Immuabilité vérifiable} : Chaque enregistrement scelle le hash du bloc précédent ($H_n = \text{SHA256}(\dots \parallel H_{n-1})$).
+        \item \textbf{Isolation multi-locataire} : Chaînes strictement étanches par tenant, avec bloc Genesis fixe.
+        \item \textbf{Signatures de points d'ancrage} : Scellement périodique par signature asymétrique Ed25519 pour non-répudiation.
+        \item \textbf{Détection automatique d'altération} : Identification immédiate de toute modification de charge utile ou rupture de pointeur.
+      \end{itemize}
+    \end{column}
+
+    \begin{column}{0.48\textwidth}
+      \begin{tikzpicture}[scale=0.75, every node/.style={transform shape}]
+        \node[boxPrimary, minimum width=4.5cm] (Rec1) at (0, 3.6) {
+            \textbf{Enregistrement \#1 (Genesis)}\\
+            \scriptsize PrevHash: $0000\dots0000$\\
+            \scriptsize Hash: `a1b2\dots` (Auth Alice)
+        };
+        
+        \node[boxGreen, minimum width=4.5cm] (Rec2) at (0, 2.0) {
+            \textbf{Enregistrement \#2}\\
+            \scriptsize PrevHash: `a1b2\dots` $\checkmark$\\
+            \scriptsize Hash: `c3d4\dots` (PEP Permit DB)
+        };
+        
+        \node[boxTeal, minimum width=4.5cm] (Rec3) at (0, 0.4) {
+            \textbf{Enregistrement \#3}\\
+            \scriptsize PrevHash: `c3d4\dots` $\checkmark$\\
+            \scriptsize Hash: `e5f6\dots` (Tunnel Replay Drop)
+        };
+
+        \node[boxSlate, dashed, minimum width=4.5cm] (CP) at (0, -1.2) {
+            \textbf{Point d'Ancrage / Checkpoint}\\
+            \scriptsize Séquences 1--3 $\cdot$ Signature Ed25519
+        };
+
+        \draw[secArrow] (Rec1) -- (Rec2);
+        \draw[secArrow] (Rec2) -- (Rec3);
+        \draw[dataArrow, draw=ztTeal] (Rec3) -- (CP);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -------------------------------------------------------------
+% SLIDE 13 : PHASE 5 — COUCHE D'INTELLIGENCE & APPROBATION HUMAINE
+% -------------------------------------------------------------
+\begin{frame}{Phase 5 : Couche d'Intelligence \& Approbation Humaine Stricte}
+  \begin{columns}[c]
+    \begin{column}{0.50\textwidth}
+      \textbf{Détection Comportementale en Lecture Seule}
+      \begin{itemize}
+        \item \textbf{Rafales d'attaques par rejeu} : Alerte sur dépassement du seuil de rejets de la fenêtre anti-rejeu.
+        \item \textbf{Vitesse de déplacement impossible} : Détection d'authentications simultanées depuis des réseaux distants ($<15$ min).
+        \item \textbf{Pics de dénis de politique} : Alerte sur tentatives répétées de franchissement non autorisé.
+        \item \textbf{Invariant architectural capital} : L'IA n'a qu'un accès en \textbf{lecture seule}. Elle ne peut modifier aucune politique sans validation humaine préalable par un administrateur.
+      \end{itemize}
+    \end{column}
+
+    \begin{column}{0.48\textwidth}
+      \begin{tikzpicture}[scale=0.76, every node/.style={transform shape}]
+        \node[boxPrimary, minimum width=4.6cm] (Stream) at (0, 3.8) {
+            \textbf{Flux d'Événements Forensics}\\
+            \scriptsize PEP, Authentications, Tunnels
+        };
+        
+        \node[boxTeal, minimum width=4.6cm] (Detector) at (0, 2.2) {
+            \textbf{Détecteur d'Anomalies}\\
+            \scriptsize Replay Flood, Impossible Travel
+        };
+        
+        \node[boxRed, minimum width=4.6cm] (Proposal) at (0, 0.6) {
+            \textbf{Proposition de Remédiation}\\
+            \scriptsize Statut: `PENDING\_ADMIN\_REVIEW`
+        };
+
+        \node[boxGreen, minimum width=4.6cm] (Human) at (0, -1.0) {
+            \textbf{Approbation Administrateur}\\
+            \scriptsize Validation explicite requise $\rightarrow$ Exécution
+        };
+
+        \draw[secArrow] (Stream) -- (Detector);
+        \draw[secArrow] (Detector) -- (Proposal);
+        \draw[dataArrow, draw=ztGreen] (Proposal) -- (Human);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -------------------------------------------------------------
+% SLIDE 14 : PHASE 6 — CONNECTEUR DE RESSOURCES PROTÉGÉES
+% -------------------------------------------------------------
+\begin{frame}{Phase 6 : Connecteur de Ressources Protégées Privées}
+  \begin{columns}[c]
+    \begin{column}{0.50\textwidth}
+      \textbf{Accès Sans Exposition Publique}
+      \begin{itemize}
+        \item \textbf{Passerelle privée sécurisée} : Interconnexion directe vers applications web internes, bases de données et serveurs SSH.
+        \item \textbf{Isolation stricte par locataire} : Vérification que l'adresse virtuelle demandée appartient au tenant avant tout routage.
+        \item \textbf{Sonde de santé continue} : Surveillance TCP active des backends pour éviter l'envoi de trafic vers des services défaillants.
+        \item \textbf{Relais TCP bidirectionnel} : Métriques en temps réel des octets transférés et durée des sessions.
+      \end{itemize}
+    \end{column}
+
+    \begin{column}{0.48\textwidth}
+      \begin{tikzpicture}[scale=0.76, every node/.style={transform shape}]
+        \node[boxPrimary, minimum width=4.6cm] (Client) at (0, 3.8) {
+            \textbf{Client Aegis (Tunnel TUN)}\\
+            \scriptsize Destination virtuelle: `10.8.0.50:5432`
+        };
+        
+        \node[boxTeal, minimum width=4.6cm] (Router) at (0, 2.2) {
+            \textbf{Routeur de Ressources}\\
+            \scriptsize Vérification Isolation Tenant \& Santé
+        };
+        
+        \node[boxSlate, minimum width=4.6cm] (Proxy) at (0, 0.6) {
+            \textbf{Relais de Flux TCP Proxy}\\
+            \scriptsize Proxy bidirectionnel + Métriques
+        };
+
+        \node[boxGreen, minimum width=4.6cm] (Target) at (0, -1.0) {
+            \textbf{Ressource Privée Cible}\\
+            \scriptsize PostgreSQL interne (`10.0.2.15:5432`)
+        };
+
+        \draw[secArrow] (Client) -- (Router);
+        \draw[secArrow] (Router) -- (Proxy);
+        \draw[dataArrow, draw=ztGreen] (Proxy) -- (Target);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% -------------------------------------------------------------
+% SLIDE 15 : FEUILLE DE ROUTE ACCOMPLIE & PERSPECTIVES
+% -------------------------------------------------------------
+\begin{frame}{Bilan Global : Feuille de Route Réalisée}
+  \begin{center}
+    \begin{tikzpicture}[scale=0.78, every node/.style={transform shape}]
+      % Jalons réalisés
+      \node[boxGreen, minimum width=3.4cm, minimum height=1.4cm] (P1) at (-5.0, 2.2) {
+          \textbf{Phase 1 $\checkmark$}\\
+          \scriptsize Plan de Contrôle\\
+          \scriptsize PAP, PIP, PDP, Baux
+      };
+      
+      \node[boxGreen, minimum width=3.4cm, minimum height=1.4cm] (P2) at (-1.7, 2.2) {
+          \textbf{Phase 2 $\checkmark$}\\
+          \scriptsize Plan de Données\\
+          \scriptsize Anti-Rejeu RFC 4303
+      };
+
+      \node[boxGreen, minimum width=3.4cm, minimum height=1.4cm] (P3) at (1.6, 2.2) {
+          \textbf{Phase 3 $\checkmark$}\\
+          \scriptsize Orchestration\\
+          \scriptsize Registre, Ordonnanceur
+      };
+
+      \node[boxGreen, minimum width=3.4cm, minimum height=1.4cm] (P4) at (4.9, 2.2) {
+          \textbf{Phase 4 $\checkmark$}\\
+          \scriptsize Preuve Légale\\
+          \scriptsize Chaînage SHA-256
+      };
+
+      \node[boxGreen, minimum width=4.2cm, minimum height=1.4cm] (P5) at (-2.3, -0.6) {
+          \textbf{Phase 5 $\checkmark$}\\
+          \scriptsize Couche d'Intelligence\\
+          \scriptsize Détection \& Approbation Humaine
+      };
+
+      \node[boxGreen, minimum width=4.2cm, minimum height=1.4cm] (P6) at (2.3, -0.6) {
+          \textbf{Phase 6 $\checkmark$}\\
+          \scriptsize Connecteur Privé\\
+          \scriptsize Applications, DB, SSH
+      };
+
+      \draw[dataArrow, draw=ztGreen] (P1) -- (P2);
+      \draw[dataArrow, draw=ztGreen] (P2) -- (P3);
+      \draw[dataArrow, draw=ztGreen] (P3) -- (P4);
+      \draw[secArrow] (P4.south) to[out=-120, in=30] (P6.north);
+      \draw[dataArrow, draw=ztGreen] (P6) -- (P5);
+    \end{tikzpicture}
+  \end{center}
+  \vspace{-0.2cm}
+  \begin{center}
+    \footnotesize \textbf{Conclusion} : Plateforme ZTNA distribuée industrielle complète, modulaire, résiliente et prête pour certification et tests de montée en charge.
+  \end{center}
+\end{frame}
+
+\end{document}

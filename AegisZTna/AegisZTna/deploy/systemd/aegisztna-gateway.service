@@ -1,0 +1,30 @@
+[Unit]
+Description=AegisZTNA Zero Trust mTLS Control Plane & VPN Gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/aegisztna/gateway.env
+ExecStartPre=/usr/local/bin/setup_linux_tun.sh ${AEGIS_TUN_NAME:-aegis0} ${AEGIS_GATEWAY_VIP:-10.8.0.1} ${AEGIS_VPN_CIDR:-10.8.0.0/24}
+ExecStart=/usr/local/bin/aegisztna-gateway \
+  -listen ${AEGIS_LISTEN_ADDR:-:8443} \
+  -tunnel ${AEGIS_TUNNEL_ADDR:-:8444} \
+  -cidr ${AEGIS_VPN_CIDR:-10.8.0.0/24} \
+  -tun-name ${AEGIS_TUN_NAME:-aegis0} \
+  -cert ${AEGIS_CERT_FILE:-/etc/aegisztna/gateway.crt} \
+  -key ${AEGIS_KEY_FILE:-/etc/aegisztna/gateway.key} \
+  -ca ${AEGIS_CA_FILE:-/etc/aegisztna/ca.crt} \
+  -lease-key ${AEGIS_LEASE_KEY:-/var/lib/aegisztna/lease.key} \
+  -policy-file ${AEGIS_POLICY_FILE:-/etc/aegisztna/policies.json}
+Restart=on-failure
+RestartSec=5s
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/aegisztna
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+
+[Install]
+WantedBy=multi-user.target

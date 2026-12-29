@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars and fill with actual Azure Subscription & SSH details.
+# Never commit credentials or real subscription IDs to version control.
+
+subscription_id      = "00000000-0000-0000-0000-000000000000"
+resource_group_name  = "aegisztna-dev-rg"
+location             = "eastus"
+storage_name_suffix  = "dev01"
+ssh_public_key       = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyReplaceBeforeApply admin@aegisztna"
+allowed_ingress_cidr = "0.0.0.0/0"
+# gateway_image_id   = "/subscriptions/.../resourceGroups/.../providers/Microsoft.Compute/images/aegis-hardened"

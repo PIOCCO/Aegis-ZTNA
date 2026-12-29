@@ -1,0 +1,13 @@
+[
+  {
+    "id": "pol-vpn-connect-allow",
+    "tenant_id": "tenant-corp",
+    "name": "Allow Authorized Corporate VPN Access",
+    "description": "Permits authenticated tenant-corp identities to negotiate VPN sessions",
+    "subject": "*",
+    "resource": "vpn-control",
+    "action": "connect",
+    "effect": "ALLOW",
+    "priority": 100
+  }
+]
