@@ -59,6 +59,11 @@ type AccessEvaluator interface {
 	EvaluateAccess(ctx context.Context, id *identity.ClientIdentity, resource, action string) (allowed bool, reason string, err error)
 }
 
+// ForensicRecorder records structured gateway security events into the forensic pipeline.
+type ForensicRecorder interface {
+	RecordGatewayEvent(ctx context.Context, tenantID, sourceID, eventType string, payload map[string]interface{})
+}
+
 // SessionHandlerConfig holds configuration options for the session handler.
 type SessionHandlerConfig struct {
 	Lifecycle       LifecycleChecker
@@ -67,6 +72,7 @@ type SessionHandlerConfig struct {
 	SessionManager  *session.SessionManager
 	LeaseIssuer     LeaseIssuer
 	Scheduler       NodeScheduler
+	Forensics       ForensicRecorder
 	TunnelEndpoint  string
 	Version         string
 	GatewayID       string
@@ -157,6 +163,14 @@ func NewSessionHandlerWithConfig(cfg SessionHandlerConfig) http.HandlerFunc {
 		if eval != nil {
 			allowed, reason, evalErr := eval.EvaluateAccess(r.Context(), clientID, resource, action)
 			if evalErr != nil || !allowed {
+				if cfg.Forensics != nil {
+					cfg.Forensics.RecordGatewayEvent(r.Context(), clientID.TenantID, cfg.GatewayID, "access.denied", map[string]interface{}{
+						"user_id":     clientID.UserID,
+						"resource_id": resource,
+						"action":      action,
+						"reason":      reason,
+					})
+				}
 				response.JSON(w, http.StatusForbidden, SessionResponse{
 					Status:      "denied",
 					Identity:    clientID,
@@ -248,6 +262,16 @@ func NewSessionHandlerWithConfig(cfg SessionHandlerConfig) http.HandlerFunc {
 				resp.LeaseExpiresAt = &lease.ExpiresAt
 				resp.MaxRevocationLatencySec = int64(lease.MaxRevocationLatency / time.Second)
 			}
+		}
+
+		if cfg.Forensics != nil {
+			cfg.Forensics.RecordGatewayEvent(r.Context(), clientID.TenantID, cfg.GatewayID, "session.started", map[string]interface{}{
+				"user_id":     clientID.UserID,
+				"session_id":  resp.SessionID,
+				"resource_id": resource,
+				"action":      action,
+				"virtual_ip":  resp.VirtualIP,
+			})
 		}
 
 		response.JSON(w, http.StatusOK, resp)

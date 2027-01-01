@@ -1,0 +1,20 @@
+[Unit]
+Description=AEGIS Zero-Touch ZTNA Gateway Log Bridge (Read-Only Sidecar)
+After=network-online.target aegisztna-gateway.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aegisbridge
+Group=systemd-journal
+WorkingDirectory=/opt/aegis-forensics-agent
+EnvironmentFile=/etc/aegis-forensics-agent/bridge.env
+ExecStart=/opt/aegis-forensics-agent/.venv/bin/python /opt/aegis-forensics-agent/scripts/ztna_log_bridge.py --journal-follow --unit aegisztna-gateway.service
+Restart=always
+RestartSec=5s
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadOnlyPaths=/
+
+[Install]
+WantedBy=multi-user.target

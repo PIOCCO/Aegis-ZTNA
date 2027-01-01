@@ -47,6 +47,8 @@ func main() {
 	policyFile := flag.String("policy-file", "", "path to JSON file containing tenant access policies")
 	devAllowVPN := flag.Bool("dev-allow-vpn", false, "seed a development allow policy for tenant-corp vpn-control:connect when no policy file is provided")
 	enableForensics := flag.Bool("enable-forensics", true, "enable forensic evidence ingestion endpoints")
+	forensicsAPIURL := flag.String("forensics-api-url", "", "optional external AEGIS Digital Forensics API URL (e.g. http://127.0.0.1:8000)")
+	forensicsAPIKey := flag.String("forensics-api-key", "", "optional X-API-Key for external forensics API (or set AEGIS_FORENSICS_API_KEY)")
 	dbDriver := flag.String("db-driver", "", "optional database/sql driver name (e.g. postgres)")
 	dbDSN := flag.String("db-dsn", "", "optional database connection string")
 	p4BridgeURL := flag.String("p4-bridge-url", "", "optional P4Runtime HTTP bridge URL for post-decryption PEP enforcement")
@@ -131,13 +133,34 @@ func main() {
 	cfg.LeaseManager = leaseMgr
 	cfg.ControlPlanePublicKey = leaseMgr.PublicKey()
 
+	var extForwarder *forensic.ExternalForwarder
+	var forensicIngestor *forensic.Ingestor
 	if *enableForensics {
 		evidenceStore := forensic.NewMemoryEvidenceStore()
 		var forensicSigner *forensic.Signer
 		if s, err := forensic.NewSigner(*gatewayID+"-forensic", signerKey); err == nil {
 			forensicSigner = s
 		}
-		cfg.ForensicIngestor = forensic.NewIngestor(evidenceStore, forensicSigner)
+		ingestor := forensic.NewIngestor(evidenceStore, forensicSigner)
+		forensicIngestor = ingestor
+		if *forensicsAPIURL != "" {
+			apiKey := *forensicsAPIKey
+			if apiKey == "" {
+				apiKey = os.Getenv("AEGIS_FORENSICS_API_KEY")
+			}
+			fwd, err := forensic.NewExternalForwarder(forensic.ExternalForwarderConfig{
+				Endpoint: *forensicsAPIURL,
+				APIKey:   apiKey,
+			})
+			if err != nil {
+				log.Printf("[WARN] Invalid -forensics-api-url (%s): %v", *forensicsAPIURL, err)
+			} else {
+				extForwarder = fwd
+				ingestor.SetExternalForwarder(fwd)
+				log.Printf("[INFO] External Digital Forensics forwarder enabled -> %s", *forensicsAPIURL)
+			}
+		}
+		cfg.ForensicIngestor = ingestor
 	}
 
 	srv, err := gateway.NewServer(cfg)
@@ -162,6 +185,12 @@ func main() {
 	go func() {
 		sig := <-sigCh
 		log.Printf("[INFO] Received signal %v. Transitioning gateway to DRAINING...", sig)
+		if forensicIngestor != nil {
+			forensicIngestor.RecordGatewayEvent(context.Background(), "gateway-system", *gatewayID, "gateway.draining", map[string]interface{}{
+				"signal":     sig.String(),
+				"gateway_id": *gatewayID,
+			})
+		}
 		_ = srv.Drain()
 
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -173,6 +202,9 @@ func main() {
 		} else {
 			log.Println("[INFO] Gateway terminated cleanly.")
 		}
+		if extForwarder != nil {
+			extForwarder.Close(ctx)
+		}
 		os.Exit(0)
 	}()
 
@@ -181,6 +213,16 @@ func main() {
 		log.Printf("[INFO] AegisZTNA VPN Data Plane listening on UDP %s (Subnet %s)", *tunnelAddr, *cidr)
 	}
 	log.Printf("[INFO] Gateway lifecycle state: %s", srv.Lifecycle().State())
+
+	if forensicIngestor != nil {
+		forensicIngestor.RecordGatewayEvent(context.Background(), "gateway-system", *gatewayID, "gateway.started", map[string]interface{}{
+			"gateway_id":  *gatewayID,
+			"listen_addr": *addr,
+			"tunnel_addr": *tunnelAddr,
+			"vpn_enabled": *enableVPN,
+			"cidr":        *cidr,
+		})
+	}
 
 	if err := srv.Start(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)

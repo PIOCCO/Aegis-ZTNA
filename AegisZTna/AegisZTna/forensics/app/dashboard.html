@@ -1,0 +1,18 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AEGIS — Forensic Investigation</title>
+<style>
+:root{color-scheme:dark}body{background:#091426;color:#e8f0ff;font-family:system-ui,Arial;margin:0;padding:2rem}h1{margin-bottom:.25rem}p{color:#adc0d8}main{max-width:1200px;margin:auto}.top{display:flex;gap:1rem;flex-wrap:wrap;align-items:center}input,button,select{font:inherit;background:#12223c;color:white;border:1px solid #446082;border-radius:7px;padding:.7rem}input{min-width:240px}button{background:#176b8e;cursor:pointer}table{border-collapse:collapse;width:100%;background:#10213a}th,td{text-align:left;border-bottom:1px solid #344862;padding:.7rem;vertical-align:top}th{color:#9accf4}code{color:#b9fcb5;word-break:break-word}.tag{padding:.2rem .5rem;border-radius:6px;background:#254f68}.mock{background:#5d4322}.stats{margin:1rem 0;color:#c4e5ff} .scroll{overflow:auto}small{color:#a9bcd3} #msg{min-height:2em} @media(max-width:600px){body{padding:1rem}td,th{font-size:.85rem}}
+</style></head><body><main>
+<h1>🛡 AEGIS · Digital Forensics</h1><p>Projet PFA — Chronologie et intégrité des événements (MVP)</p>
+<div class="top"><input id="token" type="password" autocomplete="off" placeholder="Clé INVESTIGATOR_KEY">
+<input id="session" placeholder="Filtrer par session (optionnel)"><button id="load">Charger la chronologie</button><button id="verify">Vérifier l'intégrité</button></div>
+<div id="msg" class="stats">Saisis ta clé d'investigation. Aucune donnée n'est chargée sans authentification.</div>
+<div class="scroll"><table><thead><tr><th>Date / Heure (UTC)</th><th>Source</th><th>Événement</th><th>Utilisateur</th><th>Session</th><th>Détails</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p><small>Les événements marqués SIMULÉ sont des événements de démonstration et ne constituent pas des preuves réelles.</small></p>
+<script>
+const $=id=>document.getElementById(id);const msg=t=>$('msg').textContent=t;
+async function callApi(path){const r=await fetch(path,{headers:{'X-API-Key':$('token').value}});if(!r.ok)throw new Error('HTTP '+r.status+' — '+(await r.text()).slice(0,180));return r.json()}
+function cell(tr,value){const td=document.createElement('td');td.textContent=value??'—';tr.appendChild(td)}
+$('load').onclick=async()=>{try{let path='/api/v1/events?limit=200';if($('session').value.trim())path+='&session_id='+encodeURIComponent($('session').value.trim());const data=await callApi(path);$('rows').replaceChildren();for(const e of data.events){let tr=document.createElement('tr');cell(tr,e.event_time);cell(tr,e.source_type+' / '+e.source_id);cell(tr,e.event_type+(e.simulated?' [SIMULÉ]':''));cell(tr,e.user_id);cell(tr,e.session_id);cell(tr,JSON.stringify(e.details).slice(0,220));$('rows').appendChild(tr)}msg(data.count+' événement(s) affiché(s)')}catch(e){msg('Erreur : '+e.message)}};
+$('verify').onclick=async()=>{try{const d=await callApi('/api/v1/verify');msg(d.valid?'✓ Chaîne cohérente : '+d.checked+' événement(s). Empreinte finale : '+d.head_hash:'✕ Échec de vérification : '+d.failed_at_event_id)}catch(e){msg('Erreur : '+e.message)}};
+</script></main></body></html>

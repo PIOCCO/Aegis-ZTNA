@@ -1,0 +1,18 @@
+[Unit]
+Description=AEGIS Linux Host Forensic Collector (Directory + Journal)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aegisagent
+Group=systemd-journal
+WorkingDirectory=/opt/aegis-forensics-agent
+EnvironmentFile=/etc/aegis-forensics-agent/host-agent.env
+ExecStart=/opt/aegis-forensics-agent/.venv/bin/python /opt/aegis-forensics-agent/scripts/host_agent.py --watch-dir /var/aegis-monitored --poll 2.0
+Restart=always
+RestartSec=5s
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

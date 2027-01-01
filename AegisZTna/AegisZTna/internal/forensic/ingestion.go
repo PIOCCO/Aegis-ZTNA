@@ -37,11 +37,44 @@ type IngestResponse struct {
 
 // Ingestor coordinates multi-tenant evidence ingestion, chain management, and API handling.
 type Ingestor struct {
-	mu       sync.RWMutex
-	store    EvidenceStore
-	signer   *Signer
-	verifier *ChainVerifier
-	chains   map[string]*EvidenceChain // tenantID -> chain
+	mu        sync.RWMutex
+	store     EvidenceStore
+	signer    *Signer
+	verifier  *ChainVerifier
+	chains    map[string]*EvidenceChain // tenantID -> chain
+	forwarder *ExternalForwarder
+}
+
+// SetExternalForwarder attaches an optional asynchronous HTTP forwarder for external forensic APIs.
+func (ing *Ingestor) SetExternalForwarder(f *ExternalForwarder) {
+	ing.mu.Lock()
+	defer ing.mu.Unlock()
+	ing.forwarder = f
+}
+
+// RecordGatewayEvent is a convenience helper for gateway handlers to record a single
+// structured forensic event without needing to construct an IngestRequest.
+func (ing *Ingestor) RecordGatewayEvent(ctx context.Context, tenantID, sourceID, eventType string, payload map[string]interface{}) {
+	if ing == nil || tenantID == "" || eventType == "" {
+		return
+	}
+	if sourceID == "" {
+		sourceID = "aegisztna-gateway"
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return
+	}
+	_, _ = ing.IngestBatch(ctx, IngestRequest{
+		TenantID: tenantID,
+		SourceID: sourceID,
+		Events: []IngestEvent{
+			{
+				EventType: eventType,
+				Payload:   raw,
+			},
+		},
+	})
 }
 
 // NewIngestor creates an initialized Ingestor.
@@ -115,6 +148,13 @@ func (ing *Ingestor) IngestBatch(ctx context.Context, req IngestRequest) (*Inges
 		rec, err := chain.Append(ctx, req.SourceID, evt.EventType, evt.Payload)
 		if err != nil {
 			return nil, fmt.Errorf("append event (%s): %w", evt.EventType, err)
+		}
+
+		ing.mu.RLock()
+		fwd := ing.forwarder
+		ing.mu.RUnlock()
+		if fwd != nil {
+			fwd.Enqueue(rec)
 		}
 
 		if resp.FirstSequence == 0 {

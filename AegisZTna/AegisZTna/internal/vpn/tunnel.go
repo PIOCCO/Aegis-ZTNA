@@ -9,6 +9,10 @@ import (
 	"aegisztna/internal/session"
 )
 
+// SecurityEventHook is an optional callback invoked when the VPN data plane drops a packet
+// due to anti-replay or source-IP anti-spoofing enforcement.
+type SecurityEventHook func(tenantID, eventType string, details map[string]interface{})
+
 // TunnelServer coordinates data-plane packet tunneling across the TUN interface and UDP socket.
 type TunnelServer struct {
 	mu              sync.RWMutex
@@ -18,9 +22,36 @@ type TunnelServer struct {
 	clientEndpoints map[string]*net.UDPAddr  // key: sessionID -> remote UDP address
 	replayWindows   map[string]*ReplayWindow // key: sessionID -> Anti-Replay Sliding Window
 	sendSeqs        map[string]uint64        // key: sessionID -> monotonic send counter
+	securityHook    SecurityEventHook
 	closed          bool
 	closeCh         chan struct{}
 	wg              sync.WaitGroup
+}
+
+// SetSecurityEventHook registers an optional callback for anti-replay and anti-spoofing drops.
+func (s *TunnelServer) SetSecurityEventHook(hook SecurityEventHook) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.securityHook = hook
+}
+
+func (s *TunnelServer) emitSecurityEvent(sess *session.Session, eventType string, details map[string]interface{}) {
+	s.mu.RLock()
+	hook := s.securityHook
+	s.mu.RUnlock()
+	if hook == nil {
+		return
+	}
+	tenantID := "unknown"
+	if sess != nil && sess.Identity != nil {
+		if sess.Identity.TenantID != "" {
+			tenantID = sess.Identity.TenantID
+		}
+		if sess.Identity.UserID != "" {
+			details["user_id"] = sess.Identity.UserID
+		}
+	}
+	hook(tenantID, eventType, details)
 }
 
 // NewTunnelServer initializes a TunnelServer with anti-replay protection.
@@ -113,6 +144,11 @@ func (s *TunnelServer) workerUDPToTUN() {
 		if isSeq {
 			rw := s.getOrCreateReplayWindow(sessID)
 			if !rw.CheckAndUpdate(seq) {
+				s.emitSecurityEvent(sess, "tunnel.replay_dropped", map[string]interface{}{
+					"session_id":  sessID,
+					"seq":         seq,
+					"remote_addr": remoteAddr.String(),
+				})
 				continue // Drop duplicate or replayed datagram
 			}
 		}
@@ -130,6 +166,12 @@ func (s *TunnelServer) workerUDPToTUN() {
 		// Zero Trust Anti-Spoofing: verify that the IPv4 Source IP matches the session's Virtual IP
 		_, err = ValidatePacket(plaintext, sess.VirtualIP)
 		if err != nil {
+			s.emitSecurityEvent(sess, "tunnel.spoof_dropped", map[string]interface{}{
+				"session_id":   sessID,
+				"expected_vip": sess.VirtualIP.String(),
+				"remote_addr":  remoteAddr.String(),
+				"reason":       err.Error(),
+			})
 			continue // Drop spoofing attempt
 		}
 

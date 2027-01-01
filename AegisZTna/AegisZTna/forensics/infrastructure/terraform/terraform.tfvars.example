@@ -1,0 +1,18 @@
+# Copy to terraform.tfvars and fill with your Azure Subscription ID and SSH public key.
+# NEVER commit terraform.tfvars to Git.
+
+subscription_id            = "00000000-0000-0000-0000-000000000000"
+environment                = "dev"
+resource_group_name        = "aegisztna-dev-rg"
+vnet_name                  = "aegisztna-dev-vnet"
+data_subnet_name           = "aegisztna-dev-data-subnet"
+audit_storage_account_name = "aegisdevauditdev01"
+audit_container_name       = "aegisztna-dev-audit-snapshots"
+auditor_identity_name      = "aegisztna-dev-auditor-mi"
+forensic_tenant_id         = "tenant-corp"
+
+vm_size                   = "Standard_B2s_v2"
+admin_username            = "azureuser"
+ssh_public_key            = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyReplaceMe student@pfa"
+enable_public_ip          = true
+allowed_investigator_cidr = "0.0.0.0/0" # Replace with "<YOUR_PUBLIC_IP>/32" for tighter security

@@ -173,6 +173,18 @@ func (s *Server) registerRoutes() {
 	s.mux.Handle("GET /v1/health", handlers.NewHealthHandler(s.lifecycle, Version))
 	s.mux.Handle("GET /v1/gateway/status", handlers.NewStatusHandler(s.lifecycle, Version))
 
+	var forensicRec handlers.ForensicRecorder
+	if rec, ok := s.cfg.ForensicIngestor.(handlers.ForensicRecorder); ok {
+		forensicRec = rec
+	}
+
+	if s.tunnelServer != nil && forensicRec != nil {
+		gwID := s.cfg.GatewayID
+		s.tunnelServer.SetSecurityEventHook(func(tenantID, eventType string, details map[string]interface{}) {
+			forensicRec.RecordGatewayEvent(context.Background(), tenantID, gwID, eventType, details)
+		})
+	}
+
 	sessionHandler := handlers.NewSessionHandlerWithConfig(handlers.SessionHandlerConfig{
 		Lifecycle:       s.lifecycle,
 		RevocationStore: s.cfg.RevocationStore,
@@ -180,6 +192,7 @@ func (s *Server) registerRoutes() {
 		SessionManager:  s.sessionManager,
 		LeaseIssuer:     s.cfg.LeaseManager,
 		Scheduler:       s.cfg.Scheduler,
+		Forensics:       forensicRec,
 		TunnelEndpoint:  s.cfg.VPNTunnelEndpoint,
 		Version:         Version,
 		GatewayID:       s.cfg.GatewayID,
@@ -187,6 +200,15 @@ func (s *Server) registerRoutes() {
 
 	s.mux.Handle("GET /v1/session", sessionHandler)
 	s.mux.Handle("POST /v1/session", sessionHandler)
+
+	simResourceHandler := handlers.NewSimulatedResourceHandler(handlers.SimulatedResourceConfig{
+		RevocationStore: s.cfg.RevocationStore,
+		GetEvaluator:    s.getEvaluator,
+		Forensics:       forensicRec,
+		GatewayID:       s.cfg.GatewayID,
+	})
+	s.mux.Handle("GET /v1/resources/{resource}/access", simResourceHandler)
+	s.mux.Handle("POST /v1/resources/{resource}/access", simResourceHandler)
 
 	if s.cfg.ForensicIngestor != nil {
 		s.cfg.ForensicIngestor.RegisterRoutes(s.mux)
